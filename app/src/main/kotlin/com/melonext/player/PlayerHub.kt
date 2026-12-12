@@ -10,6 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.melonext.shared.model.Song
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -198,7 +200,7 @@ object PlayerHub {
 /** Song → MediaItem：uri 是占位符（真正地址在播放那一刻解析），extras 带上整首歌。 */
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(uid)
-    .setUri(SongRegistry.uriFor(this))
+    .setUri(playbackUri())
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(name)
@@ -209,3 +211,17 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .build(),
     )
     .build()
+
+/**
+ * 播放用的 uri。
+ *
+ * 下载好的歌是**本地文件**：直接给 `file://`，别让它再走一遍"解析直链"。
+ * 其余的歌给 `melonext://song/<uid>` 占位，由 DataSource 在 open 时解析。
+ */
+private fun Song.playbackUri(): String {
+    if (source == com.melonext.data.download.Downloader.SOURCE_LOCAL_FILE) {
+        val path = extra?.get("path")?.jsonPrimitive?.contentOrNull
+        if (!path.isNullOrBlank()) return android.net.Uri.fromFile(java.io.File(path)).toString()
+    }
+    return SongRegistry.uriFor(this)
+}

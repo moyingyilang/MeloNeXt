@@ -73,10 +73,13 @@ android.aapt2FromMavenOverride=/opt/android-sdk/build-tools/36.0.0/aapt2
 - [x] 内置音源：酷我（搜索 / 歌词 / 封面，接口已实测可用）
 - [x] 自定义音源脚本：QuickJS 宿主 + 导入界面（`lx.request`/`on`/`send` + crypto/buffer/zlib 桥）
 - [x] LRC 解析器（多时间戳、翻译行、逐字歌词、offset）+ 单元测试
-- [ ] 播放页歌词滚动 + 桌面歌词
+- [x] 播放页歌词（随进度滚动、点行跳转、二分定位）+ 收藏到歌单
+- [x] 歌单：新建 / 添加 / 移出 / 全部播放（JSON 持久化）
+- [x] 下载：直链落盘 + 进度 + 本地播放（file:// 走 DefaultDataSource）
+- [x] 两套版式切换（JMNeXt 悬浮胶囊 / lx 贴底标签栏 + 紧凑列表）
 - [ ] 榜单 / 热搜 / 歌单详情
-- [ ] 歌单 / 收藏 / 本地音乐 / 下载
-- [ ] 两套版式切换（JMNeXt 外观 / lx 经典）
+- [ ] 本地音乐（MediaStore 扫描）
+- [ ] 桌面歌词
 - [ ] 桌面端（复用 `:shared`）
 
 ## 许可

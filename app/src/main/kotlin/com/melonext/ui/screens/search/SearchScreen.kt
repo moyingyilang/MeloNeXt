@@ -44,8 +44,12 @@ import com.melonext.player.PlayerHub
 import com.melonext.shared.model.SearchPage
 import com.melonext.shared.model.Song
 import com.melonext.source.SourceRegistry
+import com.melonext.ui.LocalUiOptions
+import com.melonext.ui.UiLayout
 import com.melonext.ui.components.GlassLevel
 import com.melonext.ui.components.GlassSurface
+import com.melonext.ui.components.ClassicDivider
+import com.melonext.ui.components.CompactRow
 import com.melonext.ui.components.GlassTopBar
 import com.melonext.ui.components.LoadingBox
 import com.melonext.ui.player.formatDuration
@@ -165,16 +169,32 @@ fun SearchScreen() {
                         )
                     }
                 }
+                val classic = LocalUiOptions.current.uiLayout == UiLayout.Classic
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = 140.dp,
+                        start = if (classic) 0.dp else Spacing.lg,
+                        end = if (classic) 0.dp else Spacing.lg,
+                        top = Spacing.sm,
+                        bottom = 140.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = if (classic) Arrangement.Top else Arrangement.spacedBy(Spacing.xs),
                 ) {
                     items(page.list, key = { it.uid }) { song ->
-                        SongRow(song) {
+                        val play = {
                             // 整张结果表作为一个播放队列：这样"下一首"就是下一条搜索结果
                             PlayerHub.playQueue(page.list, page.list.indexOf(song))
+                        }
+                        if (classic) {
+                            CompactRow(
+                                title = song.name,
+                                subtitle = listOfNotNull(song.singer.ifBlank { null }, song.albumName)
+                                    .joinToString(" · "),
+                                trailing = formatDuration(song.duration),
+                                onClick = play,
+                            )
+                            ClassicDivider()
+                        } else {
+                            SongRow(song, onClick = play)
                         }
                     }
                 }

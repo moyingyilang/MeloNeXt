@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melonext.player.PlayerHub
 import com.melonext.ui.components.BottomBarItem
+import com.melonext.ui.components.ClassicBottomBar
 import com.melonext.ui.components.FloatingBottomBar
 import com.melonext.ui.components.GlassHost
 import com.melonext.ui.components.glassSource
@@ -60,6 +61,9 @@ fun AppShell() {
     val hazeState = rememberGlassState()
     GlassHost.state = hazeState
     val player by PlayerHub.state.collectAsStateWithLifecycle()
+    val options = LocalUiOptions.current
+    // 两套版式的差别落在**底栏与留白**上：内容区与播放逻辑完全共用
+    val classic = options.uiLayout == UiLayout.Classic
 
     Box(Modifier.fillMaxSize()) {
         // 内容：可被玻璃采样的那一层
@@ -78,21 +82,32 @@ fun AppShell() {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 8.dp),
+                // 经典版式贴底，不需要额外留白；悬浮版式留 8dp 让胶囊"浮"起来
+                .padding(bottom = if (classic) 0.dp else 8.dp),
         ) {
             if (player.song != null && !playerExpanded) {
                 MiniPlayer(
                     state = player,
                     onExpand = { playerExpanded = true },
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    compact = classic,
+                    modifier = Modifier.padding(bottom = if (classic) 0.dp else 6.dp),
                 )
             }
-            FloatingBottomBar(
-                items = tabs,
-                selectedIndex = index,
-                onSelect = { index = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (classic) {
+                ClassicBottomBar(
+                    items = tabs,
+                    selectedIndex = index,
+                    onSelect = { index = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                FloatingBottomBar(
+                    items = tabs,
+                    selectedIndex = index,
+                    onSelect = { index = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         // 播放页：整屏盖上来，底下的内容不动（不销毁页面状态）

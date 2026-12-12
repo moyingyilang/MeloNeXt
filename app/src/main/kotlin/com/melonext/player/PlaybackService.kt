@@ -33,7 +33,7 @@ class PlaybackService : MediaSessionService() {
         val exo = ExoPlayer.Builder(this)
             // 播放地址是 melonext://song/<uid>，由 MeloDataSource 在真正读取时解析成直链
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(MeloDataSourceFactory(Http.client) { maxQuality }),
+                DefaultMediaSourceFactory(MeloDataSourceFactory(this, Http.client) { maxQuality }),
             )
             .setAudioAttributes(
                 AudioAttributes.Builder()

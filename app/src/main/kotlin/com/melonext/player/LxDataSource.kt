@@ -1,9 +1,11 @@
 package com.melonext.player
 
+import android.content.Context
 import android.net.Uri
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.common.C
 import com.melonext.shared.model.Quality
@@ -21,19 +23,22 @@ import okhttp3.OkHttpClient
  * `open()` 跑在 ExoPlayer 的加载线程上，是阻塞可接受的，所以这里直接 `runBlocking`。
  */
 class MeloDataSourceFactory(
+    private val context: Context,
     private val client: OkHttpClient,
     /** 期望音质；界面里选了"最高可用"时传源支持的最高档。 */
     private val qualityProvider: () -> Quality,
 ) : DataSource.Factory {
-    override fun createDataSource(): DataSource = MeloDataSource(client, qualityProvider)
+    override fun createDataSource(): DataSource =
+        MeloDataSource(context.applicationContext, client, qualityProvider)
 }
 
 private class MeloDataSource(
+    private val context: Context,
     private val client: OkHttpClient,
     private val qualityProvider: () -> Quality,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
-    private var delegate: OkHttpDataSource? = null
+    private var delegate: DataSource? = null
     private var currentUri: Uri? = null
 
     override fun open(dataSpec: DataSpec): Long {
@@ -53,9 +58,14 @@ private class MeloDataSource(
             headers = emptyMap()
         }
 
-        val source = OkHttpDataSource.Factory(client)
-            .setDefaultRequestProperties(headers)
-            .createDataSource()
+        // DefaultDataSource 会按 scheme 分流：file/content 走本地读，http(s) 交给上面的 OkHttp。
+        // 下载好的歌是 file://，不经过这一层的话会被当成网络请求发出去。
+        val source = DefaultDataSource(
+            context,
+            OkHttpDataSource.Factory(client)
+                .setDefaultRequestProperties(headers)
+                .createDataSource(),
+        )
         delegate = source
         return source.open(dataSpec.withUri(realUri))
     }
@@ -66,7 +76,7 @@ private class MeloDataSource(
     override fun getUri(): Uri? = currentUri
 
     override fun close() {
-        delegate?.close()
+        runCatching { delegate?.close() }
         delegate = null
         currentUri = null
         transferEnded()

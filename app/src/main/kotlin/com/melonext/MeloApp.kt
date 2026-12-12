@@ -1,6 +1,8 @@
 package com.melonext
 
 import android.app.Application
+import com.melonext.data.download.Downloader
+import com.melonext.data.playlist.PlaylistStore
 import com.melonext.data.prefs.SettingsStore
 import com.melonext.source.ScriptManager
 import com.melonext.source.SourceRegistry
@@ -26,6 +28,8 @@ class MeloApp : Application() {
         super.onCreate()
         instance = this
         SettingsStore.init(this)
+        PlaylistStore.init(this)
+        Downloader.init(this, com.melonext.data.net.Http.client)
         ScriptManager.init(this)
         SourceRegistry.init()
         // 恢复上次启用的脚本（异步，不阻塞启动；失败只记错误，界面照常可用）
