@@ -1,0 +1,23 @@
+# 构建产物与本地配置
+.gradle/
+build/
+*/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+captures/
+.cxx/
+.externalNativeBuild/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 运行日志
+*.log

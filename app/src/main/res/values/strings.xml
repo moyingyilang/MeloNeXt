@@ -1,0 +1,38 @@
+<resources>
+    <string name="app_name">MeloNeXt</string>
+
+    <!-- 风格说明（四种表面工艺各一句） -->
+    <string name="style_glass_tag">Windows 11 窗口玻璃：8dp 圆角 + 发丝描边 + Acrylic 颗粒</string>
+    <string name="style_flat_tag">平面化 + 高斯模糊：无描边、无颗粒、无高光，只留一层模糊的底</string>
+    <string name="style_miuix_tag">HyperOS：大圆角实心卡片、无描边、弹性按压</string>
+    <string name="style_material_tag">Material You 3：按 M3 颜色角色分层，开动态取色就跟系统壁纸走</string>
+
+    <!-- 动效性格 -->
+    <string name="motion_fast">快</string>
+    <string name="motion_fast_desc">短促直接：切换干脆、位移很小 —— 最快的节奏</string>
+    <string name="motion_medium">中</string>
+    <string name="motion_medium_desc">出慢入快、时长适中、位移柔和 —— 默认节奏</string>
+    <string name="motion_slow">慢</string>
+    <string name="motion_slow_desc">转场更长、收尾更缓，前后层次最明显 —— 最慢的节奏</string>
+
+    <!-- 玻璃质量 -->
+    <string name="glass_high">高</string>
+    <string name="glass_high_desc">真实模糊，半径 12dp —— 最好看，低端机可能掉帧</string>
+    <string name="glass_medium">中</string>
+    <string name="glass_medium_desc">真实模糊，半径 8dp —— 默认，观感与性能折中</string>
+    <string name="glass_off">关</string>
+    <string name="glass_off_desc">不做背景采样，退回半透明填充 —— 最省电，适合低端机</string>
+
+    <!-- 加载动画 -->
+    <string name="appearance_loading_anim_classic">均衡器</string>
+    <string name="appearance_loading_anim_default">圆环</string>
+    <string name="appearance_loading_anim_three_arc">三段弧</string>
+    <string name="appearance_loading_anim_off">关闭</string>
+
+    <!-- 通用 -->
+    <string name="common_load_failed">加载失败</string>
+    <string name="common_load_failed_retry">加载失败，点击重试</string>
+    <string name="common_retry">重试</string>
+    <string name="common_load_more">上滑加载更多</string>
+    <string name="common_no_more">已经到底了</string>
+</resources>

@@ -1,0 +1,81 @@
+package com.melonext.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.melonext.ui.components.BottomBarItem
+import com.melonext.ui.components.FloatingBottomBar
+import com.melonext.ui.components.glassSource
+import com.melonext.ui.components.rememberGlassState
+import com.melonext.ui.components.GlassHost
+import com.melonext.ui.screens.home.HomeScreen
+import com.melonext.ui.screens.library.LibraryScreen
+import com.melonext.ui.screens.search.SearchScreen
+import com.melonext.ui.screens.settings.SettingsScreen
+
+/** 四个主 Tab。顺序与图标对齐 lx 的用法：发现 / 搜索 / 音乐库 / 我的。 */
+private val tabs = listOf(
+    BottomBarItem("发现", Icons.Rounded.Explore),
+    BottomBarItem("搜索", Icons.Rounded.Search),
+    BottomBarItem("音乐库", Icons.Rounded.LibraryMusic),
+    BottomBarItem("我的", Icons.Rounded.Tune),
+)
+
+/**
+ * 应用外壳：内容区 + 浮在内容上的底栏。
+ *
+ * **结构要点**：内容在一个挂了 `glassSource` 的容器里，底栏与迷你播放条在它外面。
+ * haze 的采样是"抓这一层已绘制的像素"，如果把栏也放进采样源，栏的模糊会把栏自己
+ * 也糊进去（越糊越糊）。
+ */
+@Composable
+fun AppShell() {
+    var index by remember { mutableIntStateOf(0) }
+    val hazeState = rememberGlassState()
+    GlassHost.state = hazeState
+
+    Box(Modifier.fillMaxSize()) {
+        // 内容：可被玻璃采样的那一层
+        Box(Modifier.fillMaxSize().glassSource(hazeState)) {
+            when (index) {
+                0 -> HomeScreen()
+                1 -> SearchScreen()
+                2 -> LibraryScreen()
+                else -> SettingsScreen()
+            }
+        }
+
+        // 浮层：迷你播放条 + 底栏
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 8.dp),
+        ) {
+            // 迷你播放条在接上播放内核后出现（`if (nowPlaying != null)`）
+            FloatingBottomBar(
+                items = tabs,
+                selectedIndex = index,
+                onSelect = { index = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
