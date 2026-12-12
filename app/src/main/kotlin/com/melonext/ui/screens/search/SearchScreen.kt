@@ -66,7 +66,10 @@ import kotlinx.coroutines.launch
  * 所以没有脚本时这里给出的是一条明确的指引，而不是"播放失败"。
  */
 @Composable
-fun SearchScreen() {
+fun SearchScreen(
+    pendingQuery: String? = null,
+    onQueryConsumed: () -> Unit = {},
+) {
     val c = JmTheme.colors
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -90,6 +93,15 @@ fun SearchScreen() {
                 null
             }
             loading = false
+        }
+    }
+
+    // 从发现页带过来的搜索词：直接开搜，然后通知调用方清掉，避免返回时又搜一次
+    LaunchedEffect(pendingQuery) {
+        if (!pendingQuery.isNullOrBlank()) {
+            query = pendingQuery
+            doSearch(pendingQuery)
+            onQueryConsumed()
         }
     }
 

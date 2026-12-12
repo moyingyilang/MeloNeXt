@@ -57,6 +57,10 @@ data class AppSettings(
     val backdropBlur: Int = 24,
     val backdropDim: Float = 0.12f,
 ) {
+    /** 深浅色（宽容解析：脏值当成跟随系统）。 */
+    fun themeModeOrDefault(): ThemeMode =
+        runCatching { ThemeMode.valueOf(themeMode) }.getOrDefault(ThemeMode.Auto)
+
     fun toUiOptions() = UiOptions(
         floatingBottomBar = floatingBottomBar,
         monetBlur = monetBlur,

@@ -61,6 +61,9 @@ interface MusicSource {
     /** 榜单列表。不支持就返回空。 */
     suspend fun leaderboards(): List<PlaylistBrief> = emptyList()
 
+    /** 热搜词。不支持就返回空。 */
+    suspend fun hotSearch(): List<String> = emptyList()
+
     /** 榜单内容。 */
     suspend fun leaderboardDetail(id: String, page: Int = 1): SearchPage = SearchPage()
 }

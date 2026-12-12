@@ -1,5 +1,8 @@
 package com.melonext.ui
 
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melonext.player.PlayerHub
@@ -58,10 +63,28 @@ private val tabs = listOf(
 fun AppShell() {
     var index by remember { mutableIntStateOf(0) }
     var playerExpanded by remember { mutableStateOf(false) }
+    // 发现页点热搜词：切到搜索页并把词带过去（跨页面的最小契约）
+    var pendingSearch by remember { mutableStateOf<String?>(null) }
     val hazeState = rememberGlassState()
     GlassHost.state = hazeState
     val player by PlayerHub.state.collectAsStateWithLifecycle()
     val options = LocalUiOptions.current
+    val context = LocalContext.current
+
+    // 通知权限：Android 13+ 没有它就没有媒体通知（前台服务还在，但用户看不到控制条）。
+    // 在**第一次真正开始播放**时才请求 —— 一启动就弹权限框太打扰。
+    val notifyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* 拒绝也能后台播放，只是没有通知栏控制 */ }
+    LaunchedEffect(player.song?.uid) {
+        if (player.song != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     // 两套版式的差别落在**底栏与留白**上：内容区与播放逻辑完全共用
     val classic = options.uiLayout == UiLayout.Classic
 
@@ -69,8 +92,11 @@ fun AppShell() {
         // 内容：可被玻璃采样的那一层
         Box(Modifier.fillMaxSize().glassSource(hazeState)) {
             when (index) {
-                0 -> HomeScreen()
-                1 -> SearchScreen()
+                0 -> HomeScreen(onSearch = { word -> pendingSearch = word; index = 1 })
+                1 -> SearchScreen(
+                    pendingQuery = pendingSearch,
+                    onQueryConsumed = { pendingSearch = null },
+                )
                 2 -> LibraryScreen()
                 else -> SettingsScreen()
             }

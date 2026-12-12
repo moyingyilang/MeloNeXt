@@ -36,7 +36,10 @@ fun AppRoot() {
     // PlayerHub.connect 是幂等的。
     LaunchedEffect(Unit) { PlayerHub.connect(context) }
 
-    val dark = when (ThemeMode.valueOf(settings.themeMode)) {
+    // 宽容解析：设置文件被手改坏（或枚举改名）时退回"跟随系统"，而不是让应用起不来
+    val dark = when (
+        runCatching { ThemeMode.valueOf(settings.themeMode) }.getOrDefault(ThemeMode.Auto)
+    ) {
         ThemeMode.Auto -> isSystemInDarkTheme()
         ThemeMode.Light -> false
         ThemeMode.Dark -> true

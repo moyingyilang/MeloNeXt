@@ -164,6 +164,30 @@ class KuwoSource(private val client: OkHttpClient) : MusicSource {
         return Lyric(lines = timed, translation = translation, raw = body)
     }
 
+    /**
+     * 热搜词。
+     *
+     * 酷我这份接口返回的是 `{status, tagvalue: [{key: "歌名"}]}`，是**词**而不是歌，
+     * 所以它只用于"发现页给几个可点的搜索词"。
+     */
+    override suspend fun hotSearch(): List<String> {
+        val body = runCatching {
+            client.getText(
+                "http://hotword.kuwo.cn/hotword.s?prod=kwplayer_ar_9.3.0.1&corp=kuwo&newver=2" +
+                    "&vipver=9.3.0.1&source=kwplayer_ar_9.3.0.1_40.apk&p2p=1&notrace=0&uid=0" +
+                    "&plat=kwplayer_ar&rformat=json&encoding=utf8&tabid=1",
+                headers = mapOf("User-Agent" to "Dalvik/2.1.0 (Linux; U; Android 9;)"),
+            )
+        }.getOrNull() ?: return emptyList()
+
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        if (root["status"]?.jsonPrimitive?.contentOrNull != "ok") return emptyList()
+        val list = root["tagvalue"]?.jsonArray ?: return emptyList()
+        return list.mapNotNull { element ->
+            runCatching { element.jsonObject["key"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        }.filter { it.isNotBlank() }.take(20)
+    }
+
     override suspend fun pic(song: Song): String? {
         val body = runCatching {
             client.getText(

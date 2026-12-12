@@ -1,5 +1,14 @@
 package com.melonext.ui.screens.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.melonext.ui.components.GlassLevel
+import com.melonext.ui.components.GlassSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,10 +45,18 @@ import com.melonext.ui.theme.Spacing
  * 榜单/推荐要等内置源补齐榜单接口再放进来（酷我的榜单接口已确认可用，见路线图）。
  */
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onSearch: (String) -> Unit = {}) {
     val c = JmTheme.colors
     val sources by ScriptManager.activeSources.collectAsStateWithLifecycle()
     val hasResolver = SourceRegistry.hasResolver("kw") || sources.isNotEmpty()
+
+    // 热搜词：进页面取一次。失败就整块不显示 —— 发现页不该因为一个推荐接口挂了就报错
+    var hotWords by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        hotWords = runCatching {
+            SourceRegistry.searchable.firstOrNull()?.hotSearch().orEmpty()
+        }.getOrDefault(emptyList())
+    }
 
     Column(Modifier.fillMaxSize()) {
         GlassTopBar(title = "发现", subtitle = "MeloNeXt")
@@ -62,6 +79,23 @@ fun HomeScreen() {
                             sources.joinToString("、") { it.name }
                         },
                     )
+                }
+            }
+
+            if (hotWords.isNotEmpty()) {
+                item { SectionTitle("大家都在搜") }
+                item {
+                    JmSectionCard("热搜") {
+                        // 用 FlowRow 自动换行：词长短不一，固定两列会留大片空白
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        ) {
+                            hotWords.forEach { word ->
+                                HotWordChip(word) { onSearch(word) }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -120,5 +154,24 @@ private fun StatusRow(label: String, ready: Boolean, detail: String) {
             Text(text = label, style = MaterialTheme.typography.bodyMedium, color = c.text)
             Text(text = detail, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
         }
+    }
+}
+
+/** 一个可点的热词胶囊。 */
+@Composable
+private fun HotWordChip(word: String, onClick: () -> Unit) {
+    val c = JmTheme.colors
+    GlassSurface(
+        level = GlassLevel.Card,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+    ) {
+        Text(
+            text = word,
+            style = MaterialTheme.typography.labelLarge,
+            color = c.textSecondary,
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
