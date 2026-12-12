@@ -94,7 +94,7 @@ object LxRuntime {
   globalThis.setTimeout = function (fn, delay) {
     var id = nextId("t");
     timers[id] = fn;
-    native.timer(id, delay | 0);
+    native.timer(id, String(delay | 0));
     return id;
   };
   globalThis.clearTimeout = function (id) { delete timers[id]; };
@@ -199,12 +199,12 @@ object LxRuntime {
     sha1: function (str) { return native.sha1(String(str)); },
     sha256: function (str) { return native.sha256(String(str)); },
     hmacSha1: function (text, key) { return native.hmacSha1(String(text), String(key)); },
-    randomBytes: function (size) { return binToBytes(b64ToBin(native.randomB64(size | 0))); },
+    randomBytes: function (size) { return binToBytes(b64ToBin(native.randomB64(String(size | 0)))); },
     aesEncrypt: function (buffer, mode, key, iv) {
-      return binToBytes(b64ToBin(native.aes(true, binToB64(bytesToBin(bufferNamespace.from(buffer))), String(mode), String(key), iv == null ? "" : String(iv))));
+      return binToBytes(b64ToBin(native.aes("1", binToB64(bytesToBin(bufferNamespace.from(buffer))), String(mode), String(key), iv == null ? "" : String(iv))));
     },
     aesDecrypt: function (buffer, mode, key, iv) {
-      return binToBytes(b64ToBin(native.aes(false, binToB64(bytesToBin(bufferNamespace.from(buffer))), String(mode), String(key), iv == null ? "" : String(iv))));
+      return binToBytes(b64ToBin(native.aes("0", binToB64(bytesToBin(bufferNamespace.from(buffer))), String(mode), String(key), iv == null ? "" : String(iv))));
     },
     rsaEncrypt: function (buffer, key) {
       return binToBytes(b64ToBin(native.rsaEncrypt(binToB64(bytesToBin(bufferNamespace.from(buffer))), String(key))));
@@ -252,23 +252,23 @@ object LxRuntime {
   globalThis.__lxns_dispatch = function (reqId) {
     var payload;
     try { payload = JSON.parse(native.takePayload(reqId)); }
-    catch (e) { native.resolve(reqId, false, JSON.stringify({ message: "参数解析失败: " + toStr(e) })); return; }
+    catch (e) { native.resolve(reqId, "0", JSON.stringify({ message: "参数解析失败: " + toStr(e) })); return; }
 
     var handler = handlers[EVENT_NAMES.request];
     if (typeof handler !== "function") {
-      native.resolve(reqId, false, JSON.stringify({ message: "音源脚本没有注册 request 处理器" }));
+      native.resolve(reqId, "0", JSON.stringify({ message: "音源脚本没有注册 request 处理器" }));
       return;
     }
     var ret;
     try { ret = handler(payload); }
-    catch (e) { native.resolve(reqId, false, JSON.stringify({ message: toStr(e) })); return; }
+    catch (e) { native.resolve(reqId, "0", JSON.stringify({ message: toStr(e) })); return; }
 
     Promise.resolve(ret).then(
       function (value) {
-        try { native.resolve(reqId, true, JSON.stringify(value === undefined ? null : value)); }
-        catch (e) { native.resolve(reqId, false, JSON.stringify({ message: "返回值无法序列化: " + toStr(e) })); }
+        try { native.resolve(reqId, "1", JSON.stringify(value === undefined ? null : value)); }
+        catch (e) { native.resolve(reqId, "0", JSON.stringify({ message: "返回值无法序列化: " + toStr(e) })); }
       },
-      function (e) { native.resolve(reqId, false, JSON.stringify({ message: toStr(e) })); }
+      function (e) { native.resolve(reqId, "0", JSON.stringify({ message: toStr(e) })); }
     );
   };
 })();

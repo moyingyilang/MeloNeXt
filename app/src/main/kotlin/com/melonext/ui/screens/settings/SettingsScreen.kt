@@ -12,10 +12,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +47,11 @@ import com.melonext.ui.components.GlassQuality
 import com.melonext.ui.theme.JmTheme
 import com.melonext.ui.theme.MotionStyle
 import com.melonext.ui.theme.ThemeStyle
+import com.melonext.source.ScriptManager
+import com.melonext.source.SourceRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 外观设置。
@@ -182,6 +202,10 @@ fun SettingsScreen() {
             }
 
             item {
+                ScriptCard()
+            }
+
+            item {
                 JmSectionCard("背景") {
                     JmSegmentedPills(
                         options = listOf("跟随封面", "主题渐变", "纯色", "自定义图"),
@@ -274,5 +298,142 @@ private fun SettingSwitchRow(
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
         }
         Switch(checked = checked, onCheckedChange = { onToggle() })
+    }
+}
+
+/**
+ * 音源脚本。
+ *
+ * 为什么单独一块而不是混在"外观"里：这是**功能性**设置 —— 没装脚本时播放会失败，
+ * 用户排查时第一眼就该看到它。整块卡片同时承担"状态显示"（已装几个、哪个在用、报什么错）。
+ */
+@Composable
+private fun ScriptCard() {
+    val c = JmTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val installed by ScriptManager.installed.collectAsStateWithLifecycle()
+    val activeId by ScriptManager.activeId.collectAsStateWithLifecycle()
+    val sources by ScriptManager.activeSources.collectAsStateWithLifecycle()
+    val lastError by ScriptManager.lastError.collectAsStateWithLifecycle()
+    var busy by remember { mutableStateOf(false) }
+    var localMessage by remember { mutableStateOf<String?>(null) }
+
+    // 用 OpenDocument 而不是 GetContent：.js 的 MIME 在大部分机型上是
+    // application/octet-stream 或 text/javascript，写死类型会挑不到文件
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        localMessage = null
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text.isNullOrBlank()) {
+                localMessage = "读不到这个文件"
+                busy = false
+                return@launch
+            }
+            val imported = ScriptManager.import(text)
+            if (imported.isFailure) {
+                localMessage = imported.exceptionOrNull()?.message ?: "导入失败"
+                busy = false
+                return@launch
+            }
+            val meta = imported.getOrThrow()
+            val activated = ScriptManager.activate(meta.id)
+            localMessage = activated.fold(
+                onSuccess = { declared -> "已启用：${meta.name}（${declared.joinToString(" / ") { it.key }}）" },
+                onFailure = { e -> "脚本启动失败：${e.message}" },
+            )
+            busy = false
+        }
+    }
+
+    JmSectionCard("音源脚本") {
+        Text(
+            text = if (sources.isEmpty()) {
+                "内置源只能搜索与取歌词，播放地址必须由音源脚本解析（与 LX Music 相同）。导入一个 .js 音源脚本即可播放。"
+            } else {
+                "正在使用：${sources.joinToString("、") { it.name }}"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textSecondary,
+        )
+
+        (lastError ?: localMessage)?.let { message ->
+            Text(text = message, style = MaterialTheme.typography.bodySmall, color = c.error)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { picker.launch(arrayOf("*/*")) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = c.accent,
+                )
+            } else {
+                Icon(Icons.Rounded.FileDownload, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                text = if (busy) "正在加载脚本…" else "导入音源脚本（.js）",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.accent,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+
+        installed.forEach { meta ->
+            val active = meta.id == activeId
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = meta.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (active) c.accent else c.text,
+                    )
+                    Text(
+                        text = listOfNotNull(
+                            meta.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                            meta.author.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").ifBlank { "未标注版本" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textTertiary,
+                    )
+                }
+                if (active) {
+                    Text("使用中", style = MaterialTheme.typography.labelSmall, color = c.accent)
+                } else {
+                    Text(
+                        text = "启用",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.accent,
+                        modifier = Modifier
+                            .clickable {
+                                scope.launch {
+                                    busy = true
+                                    localMessage = ScriptManager.activate(meta.id).fold(
+                                        onSuccess = { "已启用：${meta.name}" },
+                                        onFailure = { "启动失败：${it.message}" },
+                                    )
+                                    busy = false
+                                }
+                            }
+                            .padding(horizontal = 8.dp),
+                    )
+                }
+                IconButton(onClick = { ScriptManager.remove(meta.id) }) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "删除", tint = c.textTertiary)
+                }
+            }
+        }
     }
 }

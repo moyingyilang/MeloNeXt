@@ -49,11 +49,15 @@ object ScriptManager {
     private var engine: UserApiEngine? = null
     private var dir: File? = null
     private var metaFile: File? = null
+    /** 上次启用的脚本 id（与 index.json 分开存：它只是"当前选择"，丢了不影响脚本本身）。 */
+    private var activeFile: File? = null
 
     fun init(context: Context) {
         val d = File(context.filesDir, "scripts").apply { mkdirs() }
         dir = d
         metaFile = File(d, "index.json")
+        activeFile = File(d, "active.txt")
+        _activeId.value = activeFile?.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotBlank() }
         _installed.value = runCatching {
             val f = metaFile!!
             if (f.exists()) json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ScriptMeta.serializer()), f.readText())
@@ -93,6 +97,7 @@ object ScriptManager {
         if (_activeId.value == id) {
             deactivate()
             _activeId.value = null
+            activeFile?.delete()
         }
         persist()
     }
@@ -124,6 +129,7 @@ object ScriptManager {
         }
         engine = e
         _activeId.value = id
+        activeFile?.writeText(id)
         _lastError.value = null
         _activeSources.value = e.sources.value.map { ScriptSource(e, it) }
         return Result.success(e.sources.value)
@@ -133,6 +139,12 @@ object ScriptManager {
         engine?.close()
         engine = null
         _activeSources.value = emptyList()
+    }
+
+    /** 启动时恢复上次的选择；失败只记错误，不影响应用可用性。 */
+    suspend fun restoreActive(): Result<List<UserApiEngine.DeclaredSource>>? {
+        val id = _activeId.value ?: return null
+        return activate(id)
     }
 
     private fun persist() {

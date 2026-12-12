@@ -179,10 +179,10 @@ class UserApiEngine(
     interface LxNative {
         fun request(url: String, optionsJson: String, cbId: String)
         fun send(action: String, dataJson: String)
-        fun resolve(reqId: String, ok: Boolean, payloadJson: String)
+        fun resolve(reqId: String, ok: String, payloadJson: String)
         fun takePayload(reqId: String): String
         fun log(level: String, message: String)
-        fun timer(id: String, delayMs: Int)
+        fun timer(id: String, delayMs: String)
         fun b64Decode(b64: String): String
         fun b64Encode(bin: String): String
         fun utf8ToBin(s: String): String
@@ -191,8 +191,8 @@ class UserApiEngine(
         fun sha1(s: String): String
         fun sha256(s: String): String
         fun hmacSha1(text: String, key: String): String
-        fun randomB64(size: Int): String
-        fun aes(encrypt: Boolean, dataB64: String, mode: String, key: String, iv: String): String
+        fun randomB64(size: String): String
+        fun aes(encrypt: String, dataB64: String, mode: String, key: String, iv: String): String
         fun rsaEncrypt(dataB64: String, key: String): String
         fun zlibInflate(b64: String): String
         fun zlibDeflate(b64: String): String
@@ -255,9 +255,9 @@ class UserApiEngine(
             }
         }
 
-        override fun resolve(reqId: String, ok: Boolean, payloadJson: String) {
+        override fun resolve(reqId: String, ok: String, payloadJson: String) {
             val waiter = pendingActions.remove(reqId) ?: return
-            if (ok) waiter.complete(payloadJson) else waiter.completeExceptionally(
+            if (ok == "1" || ok.equals("true", true)) waiter.complete(payloadJson) else waiter.completeExceptionally(
                 IllegalStateException(extractMessage(payloadJson)),
             )
         }
@@ -269,10 +269,10 @@ class UserApiEngine(
             com.melonext.source.SourceLog.log(info.name, level, message)
         }
 
-        override fun timer(id: String, delayMs: Int) {
+        override fun timer(id: String, delayMs: String) {
             handler.postDelayed({
                 if (!closed) postToJs("__lxns_timer(\"$id\")")
-            }, delayMs.toLong().coerceIn(0, 60_000))
+            }, (delayMs.toLongOrNull() ?: 0L).coerceIn(0, 60_000))
         }
 
         override fun b64Decode(b64: String): String =
@@ -292,10 +292,11 @@ class UserApiEngine(
 
         override fun hmacSha1(text: String, key: String): String = LxCrypto.hmacSha1(text, key)
 
-        override fun randomB64(size: Int): String = LxCrypto.randomBase64(size.coerceIn(0, 4096))
+        override fun randomB64(size: String): String =
+            LxCrypto.randomBase64((size.toIntOrNull() ?: 0).coerceIn(0, 4096))
 
-        override fun aes(encrypt: Boolean, dataB64: String, mode: String, key: String, iv: String): String =
-            LxCrypto.aes(encrypt, dataB64, mode, key, iv)
+        override fun aes(encrypt: String, dataB64: String, mode: String, key: String, iv: String): String =
+            LxCrypto.aes(encrypt == "1" || encrypt.equals("true", true), dataB64, mode, key, iv)
 
         override fun rsaEncrypt(dataB64: String, key: String): String = LxCrypto.rsaEncrypt(dataB64, key)
 

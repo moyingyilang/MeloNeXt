@@ -35,6 +35,9 @@ class ScriptSource(
     override val qualitys: List<Quality> =
         declared.qualitys.mapNotNull { Quality.fromLabel(it) }.ifEmpty { listOf(Quality.K320) }
 
+    /** 平台 key（kw/kg/tx/wy/mg）：歌曲的 [Song.source] 用的就是这个。 */
+    val platform: String get() = declared.key
+
     override val actions: Set<SourceAction> =
         declared.actions.mapNotNull { SourceAction.fromKey(it) }.toSet()
 

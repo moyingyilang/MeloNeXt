@@ -1,6 +1,5 @@
 package com.melonext.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,31 +9,32 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melonext.data.prefs.SettingsStore
 import com.melonext.data.prefs.ThemeMode
+import com.melonext.player.PlayerHub
 import com.melonext.ui.components.AmbientBackdrop
-import com.melonext.ui.components.GlassHost
-import com.melonext.ui.components.glassSource
-import com.melonext.ui.components.rememberGlassState
 import com.melonext.ui.theme.JmTheme
 import com.melonext.ui.theme.ThemeStyle
 
 /**
- * 应用根：把「设置」翻译成「主题参数」，再挂上环境底。
+ * 应用根：把「设置 + 正在播放的歌」翻译成「主题参数」，再挂上环境底。
  *
- * 三层顺序是有讲究的：
- *
+ * 三层顺序有讲究：
  *  1. [JmTheme] 最先：后面所有 Surface 都要读它的令牌；
  *  2. [LocalWallpaper] 次之：背景与玻璃材质的判断都读它；
  *  3. [AmbientBackdrop] 最后：它是**底**，内容与玻璃浮在它上面。
- *
- * 玻璃的采样源（haze 的 [glassSource]）只挂在**内容区**上，底栏/播放条留在采样源之外 ——
- * 否则玻璃会采样到自己，表现为「栏里的模糊把栏自己也糊进去」。
  */
 @Composable
 fun AppRoot() {
     val settings by SettingsStore.state.collectAsStateWithLifecycle()
+    val player by PlayerHub.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // 连接播放服务。放在这里而不是 Activity：换 Activity（如旋转）不该重建控制器，
+    // PlayerHub.connect 是幂等的。
+    LaunchedEffect(Unit) { PlayerHub.connect(context) }
 
     val dark = when (ThemeMode.valueOf(settings.themeMode)) {
         ThemeMode.Auto -> isSystemInDarkTheme()
@@ -42,8 +42,8 @@ fun AppRoot() {
         ThemeMode.Dark -> true
     }
 
-    // 背景：默认跟随当前封面（还没播歌时退化成主题渐变）。
-    val wallpaper = settings.toWallpaper()
+    // 背景跟随**当前播放的封面**（还没播歌时自然退化成主题渐变）。
+    val wallpaper = settings.toWallpaper(currentCover = player.song?.picUrl)
 
     SystemBarsEffect(dark)
 
@@ -61,11 +61,7 @@ fun AppRoot() {
     }
 }
 
-/**
- * 让白色/黑色系统栏图标跟着主题走。
- *
- * 放在这里而不是 MainActivity：深浅色是设置里给的，Activity 只负责挂 Compose。
- */
+/** 让系统栏图标跟着主题走（深浅色来自设置，而不是系统）。 */
 @Composable
 internal fun SystemBarsEffect(dark: Boolean) {
     val view = androidx.compose.ui.platform.LocalView.current

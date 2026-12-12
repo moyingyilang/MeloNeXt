@@ -69,10 +69,12 @@ android.aapt2FromMavenOverride=/opt/android-sdk/build-tools/36.0.0/aapt2
 ## 路线图
 
 - [x] 项目骨架、四套外观、设置页、背景跟随封面
-- [x] 播放服务（Media3 + 后台播放 + 通知）
-- [ ] 播放页、迷你播放条、歌词（LRC / 逐字）
-- [ ] 内置音源（酷我 → 其余）
-- [ ] 自定义音源脚本（QuickJS 桥）
+- [x] 播放服务（Media3 + 后台播放 + 通知）+ 迷你播放条 + 播放页
+- [x] 内置音源：酷我（搜索 / 歌词 / 封面，接口已实测可用）
+- [x] 自定义音源脚本：QuickJS 宿主 + 导入界面（`lx.request`/`on`/`send` + crypto/buffer/zlib 桥）
+- [x] LRC 解析器（多时间戳、翻译行、逐字歌词、offset）+ 单元测试
+- [ ] 播放页歌词滚动 + 桌面歌词
+- [ ] 榜单 / 热搜 / 歌单详情
 - [ ] 歌单 / 收藏 / 本地音乐 / 下载
 - [ ] 两套版式切换（JMNeXt 外观 / lx 经典）
 - [ ] 桌面端（复用 `:shared`）
